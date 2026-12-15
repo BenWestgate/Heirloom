@@ -18,7 +18,9 @@ from theft, and prints instructions for each heir and custodian.
 
 ## Status
 
-Design stage. No code yet. Milestone 1 is a core library and a command-line
+Design stage, open for concept and approach review: start with the
+[design summary](docs/design-summary.md); the [full design](docs/design.md)
+has the detail. No code yet. Milestone 1 is a core library and a command-line
 wizard; a graphical interface follows for use in
 [Bails](https://github.com/BenWestgate/Bails).
 
