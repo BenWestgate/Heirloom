@@ -1,10 +1,10 @@
 # Heirloom: design summary for review
 
-Ben Westgate, 15 December 2026
+Ben Westgate, 16 December 2026
 
 ## What we're asking for
 
-A concept ACK or NACK on Heirloom, and a cursory ACK or NACK on the approach below. Detailed review comes later: the plan will be finalised after we review recent codex32 talks for context, and no code exists yet. A [longer design doc](design.md) has the detail for anyone who wants it.
+A concept ACK or NACK on Heirloom, and a cursory ACK or NACK on the approach below. Detailed review comes later; no code exists yet. A [longer design doc](design.md) has the detail for anyone who wants it.
 
 ## Problem and goal
 
@@ -30,6 +30,7 @@ It has a second purpose: making users think about risks they would not have cons
 - **Offline and minimal.** Python standard library only, so it runs on Tails and air-gapped devices. It never asks for or sends holdings data. MIT licence.
 - **Library first.** A core library and CLI come first; a GUI on the same library follows before it ships in Bails.
 - **Short wizard over exhaustive questioning.** Rating every combination of 10 holders would mean hundreds of questions. Traits plus targeted follow-ups keep it to minutes, and every question affects the result.
+- **Defaults from codex32 practice.** Following Andrew Poelstra's guidance: thresholds of 2 or 3, about 4 or 5 shares, copies of one share to a group that would fail together, distinct shares to the least correlated holders, a check every 3 to 6 months with the codex32 worksheets, and plans simple enough for an estate lawyer to follow. Where multisig is usable for spending, the report recommends it and uses secret sharing for the backups.
 - **Coarse, robust answers.** Users can't give precise probabilities, so the optimiser prefers layouts that stay good if a rating is off by a level.
 - **Loss vs theft weight.** One question sets how much worse theft is than loss, or the reverse; "equally bad" is the default.
 - **Inheritance advice.** The report recommends a timelocked transaction to each heir as the main inheritance path, so the threshold can stay known to few people.

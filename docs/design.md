@@ -1,6 +1,6 @@
 # Heirloom design
 
-Ben Westgate, 15 December 2026
+Ben Westgate, 16 December 2026
 
 ## Purpose and scope
 
@@ -120,6 +120,8 @@ The weights come from the "which is worse" question; equal weights give Eyal's f
 
 **Horizon.** The optimiser minimises failure over one check interval, one year by default. Loss resets at each check, since a lost share is noticed and replaced, so loss is a per-interval risk. Theft does not reset: a leaked share stays leaked until the user sweeps funds or makes a new sharing, so compromise is accumulated since the last resharing.
 
+**Check interval.** The codex32 book's hand checksum worksheets let holders verify a share without trusting any computer, and its authors suggest a check every 3 to 6 months. The wizard asks how often checks will happen, suggests that range, and uses it as the loss interval.
+
 **Robustness.** Coarse ratings are uncertain, so each candidate is also scored with every rating moved one level up and down, one at a time. The report flags a recommendation that would change under such a shift.
 
 ## Layout space and search
@@ -132,13 +134,20 @@ The search covers every plan shape, not only shares, and is exact for the realis
 - One *m*-of-*n* sharing, with any share given to several holders and any holder given several shares
 - Two or more independent sharings of the same secret (for example 2-of-3 among family plus 2-of-3 among professionals)
 - Mixes, such as a sharing plus one copy of the secret in a hidden location.
-- Multisig is the same search with "share" read as "key"; the output names which one
+- Multisig is the same search with "share" read as "key"; the output names which one. When the user can use multisig for spending, the report says so, since it never brings the keys together; secret sharing then protects the backup of each key at rest, or of an emergency key
 
 **Search strategy**
 
 1. Exact: for each (*m*, *n*) with *n* up to the holder count plus a small margin, search assignments of share sets to holders. Symmetry (holders with identical ratings and groups) and branch-and-bound on the best score so far keep this fast at 10 holders.
 2. Beyond about 10 holders or 31 shares: a seeded local search (start from the best small plan, then move, add, remove or duplicate a share) in the spirit of Eyal's evolutionary search. Larger inputs are allowed but have no speed guarantee.
 3. Ties go to the simpler plan: fewer shares, fewer copies, fewer people who know the threshold.
+
+**Practical priors from the codex32 authors.** Andrew Poelstra's guidance (see Sources) shapes the defaults without limiting the search:
+
+- Thresholds of 2 or 3. Theft by one person is easy, by two is far harder, and by three harder still, while each extra share needed makes recovery harder to coordinate. Higher thresholds stay searchable but must clearly win.
+- Share counts of about 4 or 5. Few people can name 10 holders they would each trust; past 10 a plan is probably distributing too much.
+- Copies of one share to a correlated group. People who know each other and share a threat model (for example friends in the Bitcoin industry) get copies of the same share, so their joint compromise counts as one. Distinct shares go to the least correlated holders. The search seeds its local search with this pattern and the report explains it.
+- Comprehensibility. Heirs and lawyers must follow the plan from written instructions, so simplicity breaks ties and also carries a small penalty in the score.
 
 **Validation.** With all groups removed, results must match Eyal's independent-key results for up to 5 keys. Hand-worked cases with one strong group (a household fire, a colluding family branch) check that correlation changes the answer in the expected direction.
 
@@ -162,7 +171,7 @@ The wizard outputs a layout, a risk report and printable instructions. It never 
 - Which single holder or group contributes most to each risk
 - A robustness note when a one-level change in a rating would change the recommendation
 
-**Printable instructions**, one sheet per holder: their name, the share header and index, what to store and how, when to release it and to whom, and how to confirm the requester's identity and safety, including the remote handover rules (in-person handover, then transmission over encrypted messaging only after a video or even police wellness/welfare check).
+**Printable instructions**, one sheet per holder: their name, the share header and index, what to store and how, when to release it and to whom, and how to confirm the requester's identity and safety, written for a careful but non-technical reader such as an estate lawyer, pointing to the codex32 booklet for checks and recovery, and including the remote handover rules (in-person handover, then transmission over encrypted messaging only after a video or even police wellness/welfare check).
 
 **Inheritance advice.** The report recommends a timelocked transaction to each heir as the primary inheritance path, so that the threshold and the share layout can stay known to as few people as possible.
 
@@ -211,9 +220,15 @@ One small library does all the work; the CLI and the later GUI only ask question
 - [ ] Is the optional passphrase share (Bails issue #242) worth modelling as a holder in 1.0?
 - [ ] Is Tkinter available on Tails for the GUI?
 
+* [ ] Should 1.0 search combined plans, such as multisig with each key's backup secret-shared, or only recommend multisig in the report?
+* [ ] How large should the complexity penalty be, and should it grow with the number of distinct holders, shares or sharings?
+* [ ] Should recovery itself be modelled as a risk event, since secret sharing brings the secret together in one place at recovery time?
+
 ## Sources
 
 - [Bails discussion #90, Storage threat model tutorial](https://github.com/BenWestgate/Bails/discussions/90)
 - [Bails issue #403](https://github.com/BenWestgate/Bails/issues/403)
 - [Ittay Eyal, On Cryptocurrency Wallet Design (2021)](https://drops.dagstuhl.de/entities/document/10.4230/OASIcs.Tokenomics.2021.4)
 - [arXiv 2509.25408, choosing a threshold](https://www.arxiv.org/abs/2509.25408)
+- Andrew Poelstra on codex32: Stephan Livera Podcast episode 506; a codex32 book interview; the TABConf 6 workshop on hand-computed secret sharing and checksums (transcripts in the project files)
+- [codex32 (BIP93)](https://github.com/BlockstreamResearch/codex32)
