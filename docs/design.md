@@ -32,6 +32,17 @@ The user describes **holders** and **groups**, then rates each over the next 12 
 - Professionals: estate lawyer, accountant
 - Heirs: the wizard suggests spouse, children, parents, siblings, grandparents and grandchildren as defaults; the user removes, renames or adds
 
+**Devices and unlock secrets are holders too.** Every wallet runs on something, and that device and the secret that unlocks it are ways to spend the coins or to lose them:
+
+- Devices: a hardware wallet, a Bails CipherStick or CryoStick, a computer holding a wallet file, and every backup of these. Each has a location, so it joins the same trait groups as people and places (a CipherStick at home shares the household fire).
+- Unlock secrets: a PIN, a device or LUKS passphrase, a BIP39 passphrase. Each can be forgotten (loss) or learned by someone else (theft). A memorised secret sits with the owner and dies with them unless it is also written down for the heirs.
+
+Wallet type matters. A **stateful** wallet keeps keys on the device, so a device plus its unlock secret is a spending path alongside the seed backup. A **stateless** wallet keeps nothing at rest, so recovery from the backup is the only path, and the device matters only at spend time. A stateful device can also hold what the seed backup does not, such as wallets made after the backup; Bails warns that losing every CipherStick loses coins deposited to new wallets.
+
+Bails’ backup instructions ([ibd-progress](https://github.com/BenWestgate/Bails/pull/424)) supply defaults for its USB sticks. A stick is useless without its passphrase, so losing one is worse than having it stolen. Unpowered flash fades (JEDEC: about a year at 30 °C), so sticks are refreshed every 6 months, matching the suggested check interval. Backups go to separate locations a few miles apart, and a stick that may have been tampered with is never booted.
+
+The wizard asks which wallet the user runs, lists its devices and backups as holders with locations, and asks about each unlock secret: memorised or written down, where, and how strong.
+
 **Groups** are sets of holders whose risks move together: one household, one city, one country, one side of the family, one firm. A holder can be in several groups.
 
 **How groups are collected.** Asking about every combination of holders does not scale: 10 holders give 45 pairs and 120 triples for theft alone, and loss depends on large groups (n − k + 1 holders failing together). So groups come from two sources:
@@ -137,6 +148,23 @@ The model adds one spend event with probability *s* per interval. At that event 
 
 No published per-recovery compromise rate exists. The magnitudes rest on these data points: [Chainalysis counted 158,000 personal wallet compromises](https://www.theblock.co/post/382477/crypto-hack-2025-chainalysis) with at least 80,000 victims and $713 million taken in 2025; [a fake Ledger Live app in the Mac App Store](https://dev.to/simon_paxton/fake-ledger-app-stole-95m-through-seed-phrase-theft-2g25) took over $9.5 million from 50+ people who typed their seed while restoring (April 2026); and [Dark Skippy](https://cointelegraph.com/news/dark-skippy-method-can-steal-bitcoin-hardware-wallet-keys) (2024) showed malicious signer firmware can leak a seed in two signatures. Each struck at the moment a seed is entered or used.
 
+**Spending paths.** The owner, or later the heirs, can spend if any path survives. A thief can spend if any path falls to them.
+
+- Seed backup: the threshold of shares, or one copy of the secret
+- Device (stateful wallets only): one working device or device backup, plus its unlock secret
+- When a BIP39 passphrase is used, every path also needs it
+
+Loss means no path survives. Theft means an adversary completes any path. A stolen encrypted device or backup completes a path when its unlock secret is also compromised, or is weak enough to guess.
+
+**Passphrase strength.** The model assumes the attacker knows one of the wallet’s addresses, so every guess can be checked offline. How strong a passphrase must be depends on its key stretching:
+
+| Protected by | Cost per guess | Guess rate | Strong enough for 100 years against 1,000 rigs |
+| --- | --- | --- | --- |
+| BIP39 passphrase | PBKDF2-HMAC-SHA512, 2,048 rounds | about 1.4 million a second per RTX 5090, including address derivation | about 62 bits, or 5 random words from a 7,776-word list |
+| LUKS2 (Bails, Tails) | argon2, about 2 s and up to 1 GiB per guess by default | memory-bound, tens a second per large server (our estimate) | about 48 bits, or 4 random words |
+
+The last column is our arithmetic from the guess rates. The user describes how a passphrase was made (for example, 4 random words, or a phrase they chose), never the passphrase itself, and a standard-library estimator turns that into bits. Below the line, a stolen device or backup counts as compromised with the chance of cracking it within the horizon. Sources: [BIP39 guess rates](https://blog.codeminer42.com/coldcards-rng-what-about-your-passphrase/), [cryptsetup LUKS2 defaults](https://answers.launchpad.net/bugs/1820049).
+
 **Robustness.** Coarse ratings are uncertain, so each candidate is also scored with every rating moved one level up and down, one at a time. The report flags a recommendation that would change under such a shift.
 
 ## Layout space and search
@@ -221,7 +249,7 @@ One small library does all the work; the CLI and the later GUI only ask question
 **CLI flow**
 
 1. Purpose: savings, inheritance or both; must you recover alone?
-2. Your places, then professionals, then heirs (from the suggested list), and what each will keep (paper or metal)
+2. Your places, then professionals, then heirs (from the suggested list), and what each will keep (paper or metal); then the wallet type, its devices and backups, and how each is unlocked
 3. Traits: the user tags each holder (household, town, country, family branch, employer, institution, generation), then one “who does this person know?” multi-select per holder; each shared trait or set of acquaintances becomes a group, rated once
 4. Ratings per holder, then per trait group, then loss-versus-theft weight and the two spending questions. A first search runs, then targeted follow-ups ask about the specific groups the best layouts depend on, until the recommendation stops changing
 5. Inheritance pass
@@ -247,7 +275,7 @@ One small library does all the work; the CLI and the later GUI only ask question
 - [ ] codex32 headers reveal the threshold to every holder. Is that acceptable, or should instructions avoid printing it where possible?
 - [ ] Robustness rule: minimise the worst case over one-level rating shifts, the average, or only warn?
 - [ ] Should deposit access (public keys more reachable than the spending quorum) be in 1.0 or later?
-- [ ] Is the optional passphrase share (Bails issue #242) worth modelling as a holder in 1.0?
+- [ ] Is the LUKS2 guess-rate estimate right? It needs a benchmark of argon2 at Bails’ settings.
 - [ ] Is Tkinter available on Tails for the GUI?
 
 * [ ] Are the starting spend-time compromise levels (0.1%, 1% and 5% per spend) reasonable? No published per-recovery rate exists.
