@@ -14,7 +14,7 @@ Heirloom asks a user about the places and people they trust, has them rate reali
 
 - Thresholds and share counts for codex32/SSS shares and multisig keys alike; up to 31 shares
 - Copies per share, who or where gets which share(s), and plans with no sharing (the unshared secret or copies of it)
-- Several independent sharings of the same secret
+- Several independent sharings of the same secret, and multisig plans whose keys’ seeds are each copied or secret-shared
 - Correlated group risk from day one
 - A suggested list of heirs, an owner-alone recovery option, and semantic share indices
 
@@ -32,12 +32,25 @@ The user describes **holders** and **groups**, then rates each over the next 12 
 - Professionals: estate lawyer, accountant
 - Heirs: the wizard suggests spouse, children, parents, siblings, grandparents and grandchildren as defaults; the user removes, renames or adds
 
+**Devices and unlock secrets are holders too.** Every wallet runs on something, and that device and the secret that unlocks it are ways to spend the coins or to lose them:
+
+- Devices: a hardware wallet, a Bails CipherStick or CryoStick, a computer holding a wallet file, and every backup of these. Each has a location, so it joins the same trait groups as people and places (a CipherStick at home shares the household fire).
+- Unlock secrets: a PIN, a device or LUKS passphrase, a BIP39 passphrase. Each can be forgotten (loss) or learned by someone else (theft). A memorised secret sits with the owner and dies with them unless it is also written down for the heirs.
+
+Wallet type matters. A **stateful** wallet keeps keys on the device, so a device plus its unlock secret is a spending path alongside the seed backup. A **stateless** wallet keeps nothing at rest, so recovery from the backup is the only path, and the device matters only at spend time. A stateful device can also hold what the seed backup does not, such as wallets made after the backup; Bails warns that losing every CipherStick loses coins deposited to new wallets.
+
+Bails’ backup instructions ([ibd-progress](https://github.com/BenWestgate/Bails/pull/424)) supply defaults for its USB sticks. A stick is useless without its passphrase, so losing one is worse than having it stolen. Unpowered flash fades (JEDEC: about a year at 30 °C), so sticks are refreshed every 6 months, matching the suggested check interval. Backups go to separate locations a few miles apart, and a stick that may have been tampered with is never booted.
+
+The wizard asks which wallet the user runs, lists its devices and backups as holders with locations, and asks about each unlock secret: memorised or written down, where, and how strong.
+
 **Groups** are sets of holders whose risks move together: one household, one city, one country, one side of the family, one firm. A holder can be in several groups.
 
 **How groups are collected.** Asking about every combination of holders does not scale: 10 holders give 45 pairs and 120 triples for theft alone, and loss depends on large groups (n − k + 1 holders failing together). So groups come from two sources:
 
 1. **Traits.** The user tags each holder with traits they already think in. Each shared trait becomes a group, rated once. Traits cover the large loss groups and give a starting estimate for every small theft group.
 2. **Targeted follow-ups.** After a first search, the wizard finds the specific groups its best layouts depend on, including groups no trait describes, and asks about them by name: "Alice, Bob and Carol together could spend your coins. How likely are they to act together?" It re-runs and repeats until the recommendation stops changing, within a small question budget. With 4 or fewer holders it asks every group directly.
+
+**Who knows whom.** For each holder the wizard asks one multi-select: “Which of the other holders does this person know?” Each set of holders who all know each other becomes a collusion group, and the largest sets get targeted follow-ups first. Holders who know none of the others cannot find each other, which is how the model credits that protection.
 
 Follow-ups are part of the wizard's purpose: they make users consider combinations they had not thought about.
 
@@ -53,7 +66,7 @@ Follow-ups are part of the wizard's purpose: they make users consider combinatio
 | Generation | Loss | Grandparents die within a few years of each other |
 | Travels with the owner | Loss (inheritance) | Owner and spouse die in the same accident |
 | Known as a Bitcoin holder | Theft | Targeted robbery and coercion |
-| Who knows whom | Theft (collusion) | Holders who know each other hold shares can find each other |
+| Who knows whom (per-holder multi-select) | Theft (collusion) | Holders who know each other hold shares can find each other |
 
 **Inverse correlation.** Some pairs are less likely to fail together than chance: feuding family branches watch each other, holders who do not know the others exist cannot collude, and holders in distant countries rarely share a disaster. The common-shock model treats independence as its floor, so 1.0 captures these as the absence of a shared group. Modelling true negative correlation is an open question.
 
@@ -74,6 +87,8 @@ An advanced field accepts any percentage typed instead. The 2023 spec used 5%, 1
 1. Loss: chance this holder loses or destroys what you give them.
 2. Theft: chance it is stolen, leaked or shared against your wishes, including treachery, robbery and coercion.
 3. Access (only when the liquidity horizon is under 12 months): chance you or your heirs can get it back within 30 or 60 days of needing it. Otherwise access = 1 − (loss + theft).
+
+**What each holder keeps.** One question per holder: paper, metal, or (from 1.1) a share derived via BIP85 from the holder’s own distributed backup. The answer only nudges the suggested loss and theft levels. Metal lowers loss from fire and flood but can raise theft, since it is harder to hide and shows up to metal detectors. A holder whose share derives from their own robust backup gets lower loss and theft. The optimiser does not choose a medium.
 
 **Questions per group**
 
@@ -118,9 +133,37 @@ The weights come from the "which is worse" question; equal weights give Eyal's f
 
 **Computing it.** With up to about 10 holders and a handful of groups, the probability is computed exactly by enumerating group events, then combining holder states with a dynamic programme over share counts. Beyond that, a seeded Monte Carlo estimate is used and labelled as an estimate.
 
-**Horizon.** The optimiser minimises failure over one check interval, one year by default. Loss resets at each check, since a lost share is noticed and replaced, so loss is a per-interval risk. Theft does not reset: a leaked share stays leaked until the user sweeps funds or makes a new sharing, so compromise is accumulated since the last resharing.
+**Horizon.** The optimiser minimises failure over one check interval, 6 months suggested. Loss resets at each check, since a lost share is noticed and replaced, so loss is a per-interval risk. Theft does not reset: a leaked share stays leaked until the user sweeps funds or makes a new sharing, so compromise is accumulated since the last resharing.
 
-**Check interval.** The codex32 book's hand checksum worksheets let holders verify a share without trusting any computer, and its authors suggest a check every 3 to 6 months. The wizard asks how often checks will happen, suggests that range, and uses it as the loss interval.
+**Check interval.** Poelstra recommends a schedule: each holder digs out their share, fills in a codex32 quick check worksheet (about 10 minutes by hand) and reseals it. In the TABConf 6 workshop he says “every three or six months” and uses six months as his example; on the Stephan Livera podcast he says “every year or every six months”. The 2022 codex32 book gives no interval. The wizard suggests every 6 months, accepts 3 to 12, and uses the chosen interval as the loss interval. A check also proves each holder can still find and handle their share.
+
+**Spend-time risk.** Spending is a risk event, and it is where multisig and secret sharing differ. A secret-shared seed must be reassembled on one device to sign, so a compromised device, app or coordinator sees the whole secret. A *k*-of-*n* multisig signs on *k* separate devices and never brings the keys together, which is why Poelstra calls multisig “universally better” when it is usable. With no spend in the interval, the two carry the same risk.
+
+The wizard asks two questions:
+
+1. How likely are you, or your heirs, to need to spend or move these coins within the check interval? Same five-level scale.
+2. How concerned are you about the device or software you would use then being compromised? Not concerned, somewhat, or very.
+
+The model adds one spend event with probability *s* per interval. At that event an assembled secret is stolen with probability *c*. A multisig is stolen only if *k* signers are compromised: *c* to the power *k* for independent signers, plus a shared term for a common coordinator or firmware vendor (*c*/10 across different vendors, *c* for one vendor). A spend also adds loss: multisig needs its wallet descriptor (all public keys) to survive, and a recovery can fail. Starting values, our own estimates to be validated: *c* = 0.1%, 1% and 5% per spend for the three answers.
+
+No published per-recovery compromise rate exists. The magnitudes rest on these data points: [Chainalysis counted 158,000 personal wallet compromises](https://www.theblock.co/post/382477/crypto-hack-2025-chainalysis) with at least 80,000 victims and $713 million taken in 2025; [a fake Ledger Live app in the Mac App Store](https://dev.to/simon_paxton/fake-ledger-app-stole-95m-through-seed-phrase-theft-2g25) took over $9.5 million from 50+ people who typed their seed while restoring (April 2026); and [Dark Skippy](https://cointelegraph.com/news/dark-skippy-method-can-steal-bitcoin-hardware-wallet-keys) (2024) showed malicious signer firmware can leak a seed in two signatures. Each struck at the moment a seed is entered or used.
+
+**Spending paths.** The owner, or later the heirs, can spend if any path survives. A thief can spend if any path falls to them.
+
+- Seed backup: the threshold of shares, or one copy of the secret
+- Device (stateful wallets only): one working device or device backup, plus its unlock secret
+- When a BIP39 passphrase is used, every path also needs it
+
+Loss means no path survives. Theft means an adversary completes any path. A stolen encrypted device or backup completes a path when its unlock secret is also compromised, or is weak enough to guess.
+
+**Passphrase strength.** The model assumes the attacker knows one of the wallet’s addresses, so every guess can be checked offline. How strong a passphrase must be depends on its key stretching:
+
+| Protected by | Cost per guess | Guess rate | Strong enough for 100 years against 1,000 rigs |
+| --- | --- | --- | --- |
+| BIP39 passphrase | PBKDF2-HMAC-SHA512, 2,048 rounds | about 1.4 million a second per RTX 5090, including address derivation | about 62 bits, or 5 random words from a 7,776-word list |
+| LUKS2 (Bails, Tails) | argon2, about 2 s and up to 1 GiB per guess by default | memory-bound, tens a second per large server (our estimate) | about 48 bits, or 4 random words |
+
+The last column is our arithmetic from the guess rates. The user describes how a passphrase was made (for example, 4 random words, or a phrase they chose), never the passphrase itself, and a standard-library estimator turns that into bits. Below the line, a stolen device or backup counts as compromised with the chance of cracking it within the horizon. Sources: [BIP39 guess rates](https://blog.codeminer42.com/coldcards-rng-what-about-your-passphrase/), [cryptsetup LUKS2 defaults](https://answers.launchpad.net/bugs/1820049).
 
 **Robustness.** Coarse ratings are uncertain, so each candidate is also scored with every rating moved one level up and down, one at a time. The report flags a recommendation that would change under such a shift.
 
@@ -134,20 +177,35 @@ The search covers every plan shape, not only shares, and is exact for the realis
 - One *m*-of-*n* sharing, with any share given to several holders and any holder given several shares
 - Two or more independent sharings of the same secret (for example 2-of-3 among family plus 2-of-3 among professionals)
 - Mixes, such as a sharing plus one copy of the secret in a hidden location.
-- Multisig is the same search with "share" read as "key"; the output names which one. When the user can use multisig for spending, the report says so, since it never brings the keys together; secret sharing then protects the backup of each key at rest, or of an emergency key
+- Multisig, with "share" read as "key"; the output names which one
+- Multisig with secret-shared keys: each key’s seed is held whole, copied, or split as its own codex32 sharing, for example a 2-of-3 whose third, emergency key is split 2-of-3 among family. Poelstra endorses this pattern for an emergency key and recommends secret sharing for seeds kept at rest for years. To bound the search, each key’s backup is one sharing with a threshold of 3 or less
 
 **Search strategy**
 
 1. Exact: for each (*m*, *n*) with *n* up to the holder count plus a small margin, search assignments of share sets to holders. Symmetry (holders with identical ratings and groups) and branch-and-bound on the best score so far keep this fast at 10 holders.
 2. Beyond about 10 holders or 31 shares: a seeded local search (start from the best small plan, then move, add, remove or duplicate a share) in the spirit of Eyal's evolutionary search. Larger inputs are allowed but have no speed guarantee.
-3. Ties go to the simpler plan: fewer shares, fewer copies, fewer people who know the threshold.
+3. Candidates are ranked by the simplicity rule below.
 
 **Practical priors from the codex32 authors.** Andrew Poelstra's guidance (see Sources) shapes the defaults without limiting the search:
 
-- Thresholds of 2 or 3. Theft by one person is easy, by two is far harder, and by three harder still, while each extra share needed makes recovery harder to coordinate. Higher thresholds stay searchable but must clearly win.
+- Thresholds of 2 or 3, scored as described under Thresholds below.
 - Share counts of about 4 or 5. Few people can name 10 holders they would each trust; past 10 a plan is probably distributing too much.
 - Copies of one share to a correlated group. People who know each other and share a threat model (for example friends in the Bitcoin industry) get copies of the same share, so their joint compromise counts as one. Distinct shares go to the least correlated holders. The search seeds its local search with this pattern and the report explains it.
-- Comprehensibility. Heirs and lawyers must follow the plan from written instructions, so simplicity breaks ties and also carries a small penalty in the score.
+- Comprehensibility, applied through the simplicity rule below.
+
+**Simplicity rule.** Heirs and lawyers must follow the plan from written instructions, so Heirloom recommends the simplest plan whose all-cause failure is not significantly higher than the lowest found. Not significantly higher means the 90% interval of the paired difference includes zero. The interval comes from re-scoring both plans over ratings sampled across each rating’s level band, plus Monte Carlo error where that is used. Complexity is compared in this order:
+
+1. Structure: the secret or one sharing, then several sharings, then multisig, then multisig with secret-shared keys
+2. Threshold tier: 3 or less, then 4 or more
+3. Distinct shares or keys, then the number of holders who learn the threshold
+
+When the lowest-risk plan differs from the recommendation, the report shows it as a footnote with its risk.
+
+**Thresholds.** The codex32 book says the threshold “should be two or three”, calls more than 3 “not recommended”, and warns that higher values “are a bad trade-off between usability and robustness (which are damaged) and security (which is improved)” and “increase the chance of key loss”. Its main worksheets cover only 2 and 3. Poelstra says going from 1 to 2 is a huge gain, 2 to 3 a smaller one, and beyond that gathering shares costs more than it protects. python-codex32 makes any threshold easy to compute, but hand recovery still happens: after a share is compromised, resharing should be done by hand so the secret never touches a computer again. So Heirloom:
+
+- Scores thresholds only through real effects: each extra share needed adds coordination failure (loss and access ratings) and hand-recovery effort and error at resharing time
+- Puts thresholds of 4 or more in a more complex tier, so the simplicity rule keeps 2 or 3 unless a higher threshold is clearly safer
+- Never penalises the share count directly, following Poelstra’s “have as many shares as you practically can”, and flags plans needing more than 10 holders
 
 **Validation.** With all groups removed, results must match Eyal's independent-key results for up to 5 keys. Hand-worked cases with one strong group (a household fire, a colluding family branch) check that correlation changes the answer in the expected direction.
 
@@ -191,9 +249,9 @@ One small library does all the work; the CLI and the later GUI only ask question
 **CLI flow**
 
 1. Purpose: savings, inheritance or both; must you recover alone?
-2. Your places, then professionals, then heirs (from the suggested list)
-3. Traits: the user tags each holder (household, town, country, family branch, employer, institution, generation, who knows whom); each shared trait becomes a group, rated once
-4. Ratings per holder, then per trait group, then loss-versus-theft weight. A first search runs, then targeted follow-ups ask about the specific groups the best layouts depend on, until the recommendation stops changing
+2. Your places, then professionals, then heirs (from the suggested list), and what each will keep (paper or metal); then the wallet type, its devices and backups, and how each is unlocked
+3. Traits: the user tags each holder (household, town, country, family branch, employer, institution, generation), then one “who does this person know?” multi-select per holder; each shared trait or set of acquaintances becomes a group, rated once
+4. Ratings per holder, then per trait group, then loss-versus-theft weight and the two spending questions. A first search runs, then targeted follow-ups ask about the specific groups the best layouts depend on, until the recommendation stops changing
 5. Inheritance pass
 6. Recommendation, report and instruction sheets
 
@@ -217,12 +275,11 @@ One small library does all the work; the CLI and the later GUI only ask question
 - [ ] codex32 headers reveal the threshold to every holder. Is that acceptable, or should instructions avoid printing it where possible?
 - [ ] Robustness rule: minimise the worst case over one-level rating shifts, the average, or only warn?
 - [ ] Should deposit access (public keys more reachable than the spending quorum) be in 1.0 or later?
-- [ ] Is the optional passphrase share (Bails issue #242) worth modelling as a holder in 1.0?
+- [ ] Is the LUKS2 guess-rate estimate right? It needs a benchmark of argon2 at Bails’ settings.
 - [ ] Is Tkinter available on Tails for the GUI?
 
-* [ ] Should 1.0 search combined plans, such as multisig with each key's backup secret-shared, or only recommend multisig in the report?
-* [ ] How large should the complexity penalty be, and should it grow with the number of distinct holders, shares or sharings?
-* [ ] Should recovery itself be modelled as a risk event, since secret sharing brings the secret together in one place at recovery time?
+* [ ] Are the starting spend-time compromise levels (0.1%, 1% and 5% per spend) reasonable? No published per-recovery rate exists.
+* [ ] Is 90% the right confidence level for the simplicity rule, and is the complexity order right (for example, is multisig harder for heirs than two sharings)?
 
 ## Sources
 
@@ -232,3 +289,7 @@ One small library does all the work; the CLI and the later GUI only ask question
 - [arXiv 2509.25408, choosing a threshold](https://www.arxiv.org/abs/2509.25408)
 - Andrew Poelstra on codex32: Stephan Livera Podcast episode 506; a codex32 book interview; the TABConf 6 workshop on hand-computed secret sharing and checksums (transcripts in the project files)
 - [codex32 (BIP93)](https://github.com/BlockstreamResearch/codex32)
+- codex32 book, 2022-09-26 edition (project files)
+- [Chainalysis 2025 theft figures, via The Block](https://www.theblock.co/post/382477/crypto-hack-2025-chainalysis)
+- [Fake Ledger Live app on the Mac App Store, April 2026](https://dev.to/simon_paxton/fake-ledger-app-stole-95m-through-seed-phrase-theft-2g25)
+- [Dark Skippy disclosure, via Cointelegraph](https://cointelegraph.com/news/dark-skippy-method-can-steal-bitcoin-hardware-wallet-keys)
